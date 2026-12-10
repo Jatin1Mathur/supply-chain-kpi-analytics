@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sc-kpi"
+version = "1.0.0"
+description = "Supply chain KPI analytics: Python ETL into a PostgreSQL star schema, SQL KPI views and a Power BI dashboard"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Jatin Mathur" }]
+dependencies = [
+  "pandas>=2.0",
+  "SQLAlchemy>=2.0",
+  "psycopg2-binary>=2.9",
+  "matplotlib>=3.7",
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+sc-kpi-etl = "sc_kpi.pipeline:main"
+sc-kpi-analyze = "sc_kpi.analyze:main"
+sc-kpi-sample = "sc_kpi.sample:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

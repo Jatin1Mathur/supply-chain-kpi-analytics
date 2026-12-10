@@ -1,0 +1,21 @@
+# data files (raw dataset is ~95 MB and licensed by its author - download it yourself)
+data/raw/*
+!data/raw/README.txt
+data/processed/
+data/quarantine/
+data/sample/
+
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# power bi temp files
+*.pbix.bak
+~$*

@@ -1,0 +1,82 @@
+// =====================================================================
+// DAX measures - create them in a dedicated table called _Measures
+// (Home > Enter data > name it _Measures > Load, then New measure).
+// Format: % measures as Percentage (1 decimal); days as Decimal (2).
+// Definitions match sql/02_kpi_views.sql exactly.
+// =====================================================================
+
+// ---------- Volume & money ----------
+Order Lines = COUNTROWS ( fact_order_line )
+
+Orders = DISTINCTCOUNT ( fact_order_line[order_id] )
+
+Net Sales = SUM ( fact_order_line[net_sales] )
+
+Profit = SUM ( fact_order_line[profit] )
+
+Profit Margin % = DIVIDE ( [Profit], [Net Sales] )
+
+Net Sales YTD = TOTALYTD ( [Net Sales], dim_date[full_date] )
+
+// ---------- Delivery KPIs ----------
+// CALCULATE changes the filter context: here it keeps only matching rows.
+Delivered Lines =
+CALCULATE ( [Order Lines], fact_order_line[is_canceled] = FALSE () )
+
+On-Time Lines =
+CALCULATE ( [Order Lines], fact_order_line[is_on_time] = TRUE () )
+
+Late Lines =
+CALCULATE ( [Order Lines], fact_order_line[is_late] = TRUE () )
+
+// DIVIDE returns BLANK instead of an error when the denominator is 0.
+On-Time Rate % = DIVIDE ( [On-Time Lines], [Delivered Lines] )
+
+Late Rate % = DIVIDE ( [Late Lines], [Delivered Lines] )
+
+Cancel Rate % =
+DIVIDE ( CALCULATE ( [Order Lines], fact_order_line[is_canceled] = TRUE () ), [Order Lines] )
+
+// ---------- Lead time ----------
+Avg Real Days =
+CALCULATE ( AVERAGE ( fact_order_line[days_shipping_real] ),
+            fact_order_line[is_canceled] = FALSE () )
+
+Avg Scheduled Days =
+CALCULATE ( AVERAGE ( fact_order_line[days_shipping_scheduled] ),
+            fact_order_line[is_canceled] = FALSE () )
+
+Lead Time Gap (days) = [Avg Real Days] - [Avg Scheduled Days]
+
+// ---------- Trends (time intelligence: needs dim_date marked as date table) ----------
+On-Time Rate PM =
+CALCULATE ( [On-Time Rate %], DATEADD ( dim_date[full_date], -1, MONTH ) )
+
+On-Time Rate MoM (pp) =
+VAR cur = [On-Time Rate %]
+VAR prev = [On-Time Rate PM]
+RETURN IF ( NOT ISBLANK ( prev ), ( cur - prev ) * 100 )
+
+// ---------- Contribution / Pareto ----------
+// Share of all late lines (within the current slicer selection) that falls into
+// the row's category / region / mode. ALLSELECTED() removes the visual's own
+// row filter but keeps the slicers.
+Share of Late Lines % =
+DIVIDE ( [Late Lines], CALCULATE ( [Late Lines], ALLSELECTED () ) )
+
+// ---------- Target & status (for KPI cards and conditional formatting) ----------
+On-Time Target = 0.60      // example target - agree a real one with stakeholders
+
+On-Time Status =
+SWITCH (
+    TRUE (),
+    ISBLANK ( [On-Time Rate %] ), BLANK (),
+    [On-Time Rate %] >= [On-Time Target], "On target",
+    [On-Time Rate %] >= [On-Time Target] - 0.05, "At risk",
+    "Below target"
+)
+
+// ---------- Ship-date view (uses the inactive relationship) ----------
+Order Lines by Ship Date =
+CALCULATE ( [Order Lines],
+            USERELATIONSHIP ( fact_order_line[ship_date_key], dim_date[date_key] ) )
